@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Job Application Tracker — Interactive Dashboard</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --navy: #0f172a;
+      --slate: #1e293b;
+      --indigo: #4338ca;
+      --indigo-soft: #eef2ff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --amber-bg: #fef3c7;
+      --amber-text: #92400e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #312e81 100%);
+      color: #fff;
+      padding: 20px 28px 0;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.15);
+    }
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .header-top h1 { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -0.02em; }
+    .header-top p { margin: 4px 0 0; font-size: 13px; color: #cbd5e1; }
+    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.1);
+      color: #fff;
+      padding: 7px 13px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { background: rgba(255,255,255,0.2); }
+    .btn-primary { background: #4f46e5; border-color: #6366f1; color: #fff; }
+    .btn-primary:hover { background: #4338ca; }
+    .btn-danger { background: #dc2626; border-color: #ef4444; color: #fff; }
+    .btn-danger:hover { background: #b91c1c; }
+
+    .tabs { display: flex; gap: 6px; overflow-x: auto; }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: #cbd5e1;
+      padding: 10px 16px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      white-space: nowrap;
+      transition: color 0.15s ease;
+    }
+    .tab-btn:hover { color: #fff; }
+    .tab-btn.active {
+      color: #fff;
+      border-bottom-color: #818cf8;
+      background: rgba(255,255,255,0.06);
+      border-radius: 8px 8px 0 0;
+    }
+
+    main { max-width: 1440px; margin: 22px auto; padding: 0 22px 48px; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 15px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .kpi-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--indigo);
+    }
+    .kpi-value { font-size: 22px; font-weight: 700; margin-top: 4px; color: var(--text); }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.05);
+      margin-bottom: 18px;
+    }
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input[type="text"], input[type="date"], input[type="url"], input[type="number"], select {
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+      padding: 6px 10px;
+      font-size: 13px;
+      background: #fff;
+      color: var(--text);
+    }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; }
+    th {
+      background: var(--slate);
+      color: #fff;
+      font-weight: 600;
+      text-align: left;
+      padding: 10px 11px;
+      white-space: nowrap;
+      position: sticky;
+      top: 0;
+      z-index: 2;
+    }
+    td { padding: 8px 11px; border-top: 1px solid var(--border); vertical-align: middle; }
+    tbody tr:nth-child(even) { background: #f8fafc; }
+    tbody tr.overdue-row {
+      background: var(--amber-bg) !important;
+      color: var(--amber-text);
+      font-weight: 600;
+    }
+    .center { text-align: center; }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .st-Applied { background: #dbeafe; color: #1e40af; }
+    .st-ResumeViewed { background: #e0f2fe; color: #0369a1; }
+    .st-TestAssessment { background: #f3e8ff; color: #6b21a8; }
+    .st-Interview { background: #ffedd5; color: #9a3412; }
+    .st-Offer { background: #dcfce7; color: #166534; }
+    .st-Rejected { background: #fee2e2; color: #991b1b; }
+    .st-NoResponse { background: #f3f4f6; color: #4b5563; }
+
+    .yes-pill { background: #dcfce7; color: #166534; padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 12px; }
+    .no-pill { background: #fee2e2; color: #991b1b; padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 12px; }
+    .overdue-pill { background: #f59e0b; color: #fff; padding: 2px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 700; margin-left: 6px; }
+
+    .add-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .field label { display: block; font-size: 11.5px; font-weight: 600; color: var(--muted); margin-bottom: 3px; }
+    .field input, .field select { width: 100%; }
+
+    .rules-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+    .rule-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--indigo);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .rule-card h3 { margin: 0 0 6px; font-size: 15px; color: var(--indigo); }
+    .rule-target {
+      display: inline-block;
+      background: var(--indigo-soft);
+      color: var(--indigo);
+      font-weight: 700;
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      margin-bottom: 8px;
+    }
+    .rule-card ul { margin: 0; padding-left: 18px; font-size: 13px; color: #334155; }
+    .footnote { font-size: 12px; color: var(--muted); margin-top: 10px; }
+    .del-btn {
+      background: transparent;
+      border: 1px solid #fecaca;
+      color: #dc2626;
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .del-btn:hover { background: #fee2e2; }
+    a { color: #2563eb; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    tfoot td { background: #e2e8f0 !important; font-weight: 700; border-top: 2px solid #475569; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-top">
+      <div>
+        <h1>Job Application Tracker</h1>
+        <p>B.Tech CSE Final-Year Fresher &bull; MERN + GenAI/LLM &bull; Hyderabad / Bengaluru / Remote &bull; Interactive Chrome View</p>
+      </div>
+      <div class="header-actions">
+        <button class="btn" onclick="exportCSV()">Export Applications CSV</button>
+        <button class="btn btn-danger" onclick="clearSamples()">Delete [SAMPLE] Rows</button>
+        <button class="btn" onclick="resetToExcel()">Reset to Sample Data</button>
+      </div>
+    </div>
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('applications', this)">1. Applications</button>
+      <button class="tab-btn" onclick="switchTab('daily', this)">2. Daily Target (14 Days)</button>
+      <button class="tab-btn" onclick="switchTab('weekly', this)">3. Weekly Summary</button>
+      <button class="tab-btn" onclick="switchTab('referrals', this)">4. Referral Tracker</button>
+      <button class="tab-btn" onclick="switchTab('rules', this)">5. Rules &amp; Playbook</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="tab-applications" class="panel active">
+      <div class="card">
+        <div class="toolbar">
+          <strong>Add New Application</strong>
+          <span class="footnote" style="margin:0;">Follow-up Date auto-fills as Date Applied + 7 days</span>
+        </div>
+        <form id="app-form" onsubmit="addApplication(event)">
+          <div class="add-grid">
+            <div class="field"><label>Date Applied</label><input type="date" id="f-date" required /></div>
+            <div class="field"><label>Company</label><input type="text" id="f-company" placeholder="e.g. Swiggy" required /></div>
+            <div class="field"><label>Role</label><input type="text" id="f-role" placeholder="e.g. Full Stack Engineer" required /></div>
+            <div class="field">
+              <label>Category</label>
+              <select id="f-category">
+                <option>Direct Match (Full Stack/MERN/React/Node)</option>
+                <option>AI/GenAI</option>
+                <option>Stretch (Testing/Java/SDET)</option>
+              </select>
+            </div>
+            <div class="field"><label>Location</label><input type="text" id="f-location" placeholder="Bengaluru / Hyderabad / Remote" required /></div>
+            <div class="field">
+              <label>Source</label>
+              <select id="f-source">
+                <option>LinkedIn</option><option>Company Site</option><option>Naukri</option><option>Unstop</option>
+                <option>Internshala</option><option>Wellfound</option><option>Referral</option><option>Other</option>
+              </select>
+            </div>
+            <div class="field"><label>Job Link</label><input type="url" id="f-link" placeholder="https://..." /></div>
+            <div class="field">
+              <label>Resume Version</label>
+              <select id="f-resume"><option>Full Stack</option><option>GenAI</option><option>Testing</option></select>
+            </div>
+            <div class="field">
+              <label>Referral Asked (Y/N)</label>
+              <select id="f-ref"><option>N</option><option>Y</option></select>
+            </div>
+            <div class="field">
+              <label>Status</label>
+              <select id="f-status">
+                <option>Applied</option><option>Resume Viewed</option><option>Test/Assessment</option>
+                <option>Interview</option><option>Offer</option><option>Rejected</option><option>No Response</option>
+              </select>
+            </div>
+            <div class="field"><label>Notes</label><input type="text" id="f-notes" placeholder="Keywords / recruiter / assessment notes" /></div>
+          </div>
+          <button type="submit" class="btn btn-primary">+ Add Application</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <div class="filters">
+            <input type="text" id="q-search" placeholder="Search company, role, notes..." oninput="renderAll()" />
+            <select id="q-cat" onchange="renderAll()">
+              <option value="">All Categories</option>
+              <option>Direct Match (Full Stack/MERN/React/Node)</option>
+              <option>AI/GenAI</option>
+              <option>Stretch (Testing/Java/SDET)</option>
+            </select>
+            <select id="q-status" onchange="renderAll()">
+              <option value="">All Statuses</option>
+              <option>Applied</option><option>Resume Viewed</option><option>Test/Assessment</option>
+              <option>Interview</option><option>Offer</option><option>Rejected</option><option>No Response</option>
+            </select>
+            <label style="font-size:13px; display:flex; align-items:center; gap:5px; cursor:pointer;">
+              <input type="checkbox" id="q-overdue" onchange="renderAll()" /> Overdue Follow-ups Only
+            </label>
+          </div>
+          <div id="app-count" style="font-size:13px; font-weight:600; color:var(--muted);"></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>S.No</th><th>Date Applied</th><th>Company</th><th>Role</th><th>Category</th>
+                <th>Location</th><th>Source</th><th>Job Link</th><th>Resume</th>
+                <th>Referral</th><th>Status</th><th>Follow-up Date</th><th>Notes</th><th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="apps-tbody"></tbody>
+          </table>
+        </div>
+        <div class="footnote">Amber rows indicate Follow-up Date has passed while Status is still <strong>Applied</strong>.</div>
+      </div>
+    </section>
+
+    <section id="tab-daily" class="panel">
+      <div class="kpi-grid" id="daily-kpis"></div>
+      <div class="card">
+        <h3 style="margin-top:0;">Last 14 Days — Daily Breakdown</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th><th class="center">Total Applied</th><th class="center">Direct Match</th>
+                <th class="center">AI</th><th class="center">Stretch</th><th class="center">Referrals Sent</th>
+                <th class="center">Target Met? (Yes/No)</th><th class="center">Current Streak</th>
+              </tr>
+            </thead>
+            <tbody id="daily-tbody"></tbody>
+            <tfoot id="daily-tfoot"></tfoot>
+          </table>
+        </div>
+        <div class="footnote">Target Met evaluates &ge;5 applications on Weekdays (Mon–Fri) and &ge;2 on Weekends (Sat–Sun).</div>
+      </div>
+    </section>
+
+    <section id="tab-weekly" class="panel">
+      <div class="kpi-grid" id="weekly-kpis"></div>
+      <div class="card">
+        <h3 style="margin-top:0;">Applications per Week vs Target (30)</h3>
+        <div id="weekly-chart" style="width:100%; overflow-x:auto;"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0;">Weekly Summary (16 Weeks)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Week</th><th>Week Start</th><th>Week End</th><th class="center">Total Applications</th>
+                <th class="center">Target</th><th class="center">% Achieved</th>
+                <th class="center">Responses Received</th><th class="center">Interviews</th><th class="center">Response Rate (%)</th>
+              </tr>
+            </thead>
+            <tbody id="weekly-tbody"></tbody>
+            <tfoot id="weekly-tfoot"></tfoot>
+          </table>
+        </div>
+        <div class="footnote">Responses Received includes Test/Assessment, Interview, Offer, and Rejected. Interviews includes Interview + Offer rows.</div>
+      </div>
+    </section>
+
+    <section id="tab-referrals" class="panel">
+      <div class="card">
+        <div class="toolbar"><strong>Add Referral Outreach</strong><span class="footnote" style="margin:0;">Follow-up Date auto-fills as Sent Date + 7 days</span></div>
+        <form id="ref-form" onsubmit="addReferral(event)">
+          <div class="add-grid">
+            <div class="field"><label>Company</label><input type="text" id="r-company" required /></div>
+            <div class="field"><label>Person Name</label><input type="text" id="r-person" required /></div>
+            <div class="field"><label>LinkedIn Link</label><input type="url" id="r-link" placeholder="https://linkedin.com/in/..." /></div>
+            <div class="field"><label>Message Sent Date</label><input type="date" id="r-date" required /></div>
+            <div class="field"><label>Reply (Y/N)</label><select id="r-reply"><option>N</option><option>Y</option></select></div>
+            <div class="field"><label>Notes</label><input type="text" id="r-notes" /></div>
+          </div>
+          <button type="submit" class="btn btn-primary">+ Add Referral</button>
+        </form>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Company</th><th>Person Name</th><th>LinkedIn Link</th><th>Message Sent Date</th>
+                <th class="center">Reply (Y/N)</th><th>Follow-up Date</th><th>Notes</th><th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="ref-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-rules" class="panel">
+      <div class="rules-grid">
+        <div class="rule-card">
+          <h3>1. Daily Application Target</h3>
+          <span class="rule-target">5 / day (Min: 3 | Max: 8)</span>
+          <ul>
+            <li><strong>Weekdays (Mon–Fri):</strong> 5 high-quality applications/day.</li>
+            <li><strong>Weekends (Sat–Sun):</strong> 2–3 applications/day.</li>
+            <li><strong>Bad Day / Exam Day:</strong> Minimum 2–3 applications — <strong>never zero</strong>.</li>
+          </ul>
+        </div>
+        <div class="rule-card">
+          <h3>2. Daily Category Split</h3>
+          <span class="rule-target">3 Direct + 1 AI + 1 Stretch</span>
+          <ul>
+            <li><strong>3 &times; Direct Match:</strong> Full Stack / MERN / React / Node.js.</li>
+            <li><strong>1 &times; AI / GenAI:</strong> LLM integration, RAG, GenAI Engineer.</li>
+            <li><strong>1 &times; Stretch:</strong> Testing / Java / SDET.</li>
+          </ul>
+        </div>
+        <div class="rule-card">
+          <h3>3. Weekly Goal &amp; Referrals</h3>
+          <span class="rule-target">30 Apps / Week &bull; 1–2 Referrals / Day</span>
+          <ul>
+            <li>Weekly target of <strong>30 applications</strong> tracked in Weekly Summary.</li>
+            <li>Send <strong>1–2 personalized LinkedIn referral messages/day</strong> and log in Referral Tracker.</li>
+          </ul>
+        </div>
+        <div class="rule-card">
+          <h3>4. 7-Day Follow-up &amp; Freshness</h3>
+          <span class="rule-target">Follow up +7 Days &bull; Jobs &le;7 Days Old</span>
+          <ul>
+            <li>Follow up <strong>7 days</strong> after applying or messaging if there's no reply.</li>
+            <li>Prioritize jobs posted within the <strong>last 7 days</strong> (ideally 24–72 hours).</li>
+          </ul>
+        </div>
+        <div class="rule-card">
+          <h3>5. Resume Tailoring</h3>
+          <span class="rule-target">Tailor per Application</span>
+          <ul>
+            <li>Pick the matching version (<strong>Full Stack</strong>, <strong>GenAI</strong>, or <strong>Testing</strong>).</li>
+            <li>Align keywords and bullets from your <strong>2 internships</strong> &amp; MERN/LLM projects to the JD.</li>
+          </ul>
+        </div>
+        <div class="rule-card">
+          <h3>6. Target Locations &amp; Status Colors</h3>
+          <span class="rule-target">Hyderabad &bull; Bengaluru &bull; Remote</span>
+          <ul>
+            <li><span class="badge st-Applied">Applied</span> <span class="badge st-Interview">Interview</span> <span class="badge st-Offer">Offer</span> <span class="badge st-Rejected">Rejected</span> <span class="badge st-NoResponse">No Response</span></li>
+            <li style="margin-top:6px;">Amber rows = Follow-up Date passed while Status is still Applied.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const INITIAL_APPS = [
+      {
+        id: 1,
+        dateApplied: "2026-11-24",
+        company: "[SAMPLE] Razorpay",
+        role: "Software Engineer - Full Stack (MERN)",
+        category: "Direct Match (Full Stack/MERN/React/Node)",
+        location: "Bengaluru",
+        source: "LinkedIn",
+        jobLink: "https://linkedin.com/jobs/sample-1",
+        resumeVersion: "Full Stack",
+        referralAsked: "Y",
+        status: "Applied",
+        notes: "[SAMPLE - Delete] Overdue follow-up demo: Follow-up Date passed & Status is still Applied"
+      },
+      {
+        id: 2,
+        dateApplied: "2026-11-30",
+        company: "[SAMPLE] Sarvam AI",
+        role: "GenAI Engineer (Fresher / LLM)",
+        category: "AI/GenAI",
+        location: "Bengaluru",
+        source: "Wellfound",
+        jobLink: "https://wellfound.com/jobs/sample-2",
+        resumeVersion: "GenAI",
+        referralAsked: "Y",
+        status: "Interview",
+        notes: "[SAMPLE - Delete] Demonstrates AI/GenAI category & Interview (orange) status"
+      },
+      {
+        id: 3,
+        dateApplied: "2026-12-02",
+        company: "[SAMPLE] Darwinbox",
+        role: "Associate Software Engineer (React/Node)",
+        category: "Direct Match (Full Stack/MERN/React/Node)",
+        location: "Hyderabad",
+        source: "Company Site",
+        jobLink: "https://darwinbox.com/careers/sample-3",
+        resumeVersion: "Full Stack",
+        referralAsked: "N",
+        status: "Test/Assessment",
+        notes: "[SAMPLE - Delete] Demonstrates Test/Assessment status & Hyderabad Direct Match"
+      },
+      {
+        id: 4,
+        dateApplied: "2026-12-04",
+        company: "[SAMPLE] BrowserStack",
+        role: "SDET / Automation Testing Fresher",
+        category: "Stretch (Testing/Java/SDET)",
+        location: "Remote",
+        source: "Naukri",
+        jobLink: "https://naukri.com/job-sample-4",
+        resumeVersion: "Testing",
+        referralAsked: "N",
+        status: "Rejected",
+        notes: "[SAMPLE - Delete] Demonstrates Stretch category & Rejected (red) status"
+      },
+      {
+        id: 5,
+        dateApplied: "2026-12-06",
+        company: "[SAMPLE] Postman",
+        role: "Full Stack Developer (Node.js + LLM)",
+        category: "Direct Match (Full Stack/MERN/React/Node)",
+        location: "Bengaluru",
+        source: "Referral",
+        jobLink: "https://postman.com/careers/sample-5",
+        resumeVersion: "Full Stack",
+        referralAsked: "Y",
+        status: "Offer",
+        notes: "[SAMPLE - Delete] Demonstrates Offer (green) status; clear rows 2-6 before real use"
+      }
+    ];
+
+    const INITIAL_REFS = [
+      {
+        id: 1,
+        company: "[SAMPLE] Razorpay",
+        personName: "Ananya Sharma (SDE-2)",
+        linkedinLink: "https://linkedin.com/in/sample-ananya",
+        sentDate: "2026-11-24",
+        reply: "N",
+        notes: "[SAMPLE - Delete] Follow-up overdue demo (Reply=N & Follow-up Date passed)"
+      },
+      {
+        id: 2,
+        company: "[SAMPLE] Sarvam AI",
+        personName: "Rohan Verma (ML Engineer)",
+        linkedinLink: "https://linkedin.com/in/sample-rohan",
+        sentDate: "2026-11-30",
+        reply: "Y",
+        notes: "[SAMPLE - Delete] Referred for GenAI Engineer role; delete rows 2-3 when ready"
+      }
+    ];
+
+    const STORAGE_KEY_APPS = "job_tracker_apps_v1";
+    const STORAGE_KEY_REFS = "job_tracker_refs_v1";
+    const STORAGE_KEY_TARGETS = "job_tracker_week_targets_v1";
+
+    const STATUSES = ["Applied","Resume Viewed","Test/Assessment","Interview","Offer","Rejected","No Response"];
+    const CATEGORIES = ["Direct Match (Full Stack/MERN/React/Node)","AI/GenAI","Stretch (Testing/Java/SDET)"];
+
+    function todayISO() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+    function addDaysISO(iso, days) {
+      if (!iso) return "";
+      const [y, m, d] = iso.split("-").map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d + days));
+      return dt.toISOString().slice(0, 10);
+    }
+    function fmtPretty(iso) {
+      if (!iso) return "";
+      const [y, m, d] = iso.split("-").map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      return dt.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
+    }
+    function fmtDayPretty(iso) {
+      const [y, m, d] = iso.split("-").map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      return dt.toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
+    }
+    function isWeekendISO(iso) {
+      const [y, m, d] = iso.split("-").map(Number);
+      const day = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+      return day === 0 || day === 6;
+    }
+    function statusClass(s) {
+      return "st-" + s.replace(/[^a-zA-Z]/g, "");
+    }
+    function esc(s) {
+      return String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+
+    let apps = JSON.parse(localStorage.getItem(STORAGE_KEY_APPS) || "null") || structuredClone(INITIAL_APPS);
+    let refs = JSON.parse(localStorage.getItem(STORAGE_KEY_REFS) || "null") || structuredClone(INITIAL_REFS);
+    let weekTargets = JSON.parse(localStorage.getItem(STORAGE_KEY_TARGETS) || "{}");
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY_APPS, JSON.stringify(apps));
+      localStorage.setItem(STORAGE_KEY_REFS, JSON.stringify(refs));
+      localStorage.setItem(STORAGE_KEY_TARGETS, JSON.stringify(weekTargets));
+    }
+
+    function switchTab(name, btn) {
+      document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById("tab-" + name).classList.add("active");
+      btn.classList.add("active");
+    }
+
+    function addApplication(e) {
+      e.preventDefault();
+      apps.push({
+        id: Date.now(),
+        dateApplied: document.getElementById("f-date").value,
+        company: document.getElementById("f-company").value.trim(),
+        role: document.getElementById("f-role").value.trim(),
+        category: document.getElementById("f-category").value,
+        location: document.getElementById("f-location").value.trim(),
+        source: document.getElementById("f-source").value,
+        jobLink: document.getElementById("f-link").value.trim(),
+        resumeVersion: document.getElementById("f-resume").value,
+        referralAsked: document.getElementById("f-ref").value,
+        status: document.getElementById("f-status").value,
+        notes: document.getElementById("f-notes").value.trim(),
+      });
+      saveState();
+      e.target.reset();
+      document.getElementById("f-date").value = todayISO();
+      renderAll();
+    }
+
+    function updateAppStatus(id, val) {
+      const item = apps.find(a => a.id === id);
+      if (item) { item.status = val; saveState(); renderAll(); }
+    }
+    function deleteApp(id) {
+      apps = apps.filter(a => a.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    function addReferral(e) {
+      e.preventDefault();
+      refs.push({
+        id: Date.now(),
+        company: document.getElementById("r-company").value.trim(),
+        personName: document.getElementById("r-person").value.trim(),
+        linkedinLink: document.getElementById("r-link").value.trim(),
+        sentDate: document.getElementById("r-date").value,
+        reply: document.getElementById("r-reply").value,
+        notes: document.getElementById("r-notes").value.trim(),
+      });
+      saveState();
+      e.target.reset();
+      document.getElementById("r-date").value = todayISO();
+      renderAll();
+    }
+
+    function toggleReply(id, val) {
+      const r = refs.find(x => x.id === id);
+      if (r) { r.reply = val; saveState(); renderAll(); }
+    }
+    function deleteRef(id) {
+      refs = refs.filter(x => x.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    function clearSamples() {
+      apps = apps.filter(a => !String(a.company).includes("[SAMPLE]") && !String(a.notes).includes("[SAMPLE"));
+      refs = refs.filter(r => !String(r.company).includes("[SAMPLE]") && !String(r.notes).includes("[SAMPLE"));
+      saveState();
+      renderAll();
+    }
+    function resetToExcel() {
+      apps = structuredClone(INITIAL_APPS);
+      refs = structuredClone(INITIAL_REFS);
+      weekTargets = {};
+      saveState();
+      renderAll();
+    }
+
+    function renderApplications() {
+      const today = todayISO();
+      const q = document.getElementById("q-search").value.toLowerCase();
+      const cat = document.getElementById("q-cat").value;
+      const st = document.getElementById("q-status").value;
+      const onlyOverdue = document.getElementById("q-overdue").checked;
+
+      const filtered = apps.filter(a => {
+        const fu = addDaysISO(a.dateApplied, 7);
+        const overdue = fu && fu < today && a.status === "Applied";
+        if (cat && a.category !== cat) return false;
+        if (st && a.status !== st) return false;
+        if (onlyOverdue && !overdue) return false;
+        if (q && !(a.company + " " + a.role + " " + a.location + " " + a.notes).toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      document.getElementById("app-count").textContent = `Showing ${filtered.length} of ${apps.length} applications`;
+      const tbody = document.getElementById("apps-tbody");
+      tbody.innerHTML = filtered.map((a, idx) => {
+        const fu = addDaysISO(a.dateApplied, 7);
+        const overdue = fu && fu < today && a.status === "Applied";
+        const opts = STATUSES.map(s => `<option ${s === a.status ? "selected" : ""}>${esc(s)}</option>`).join("");
+        return `<tr class="${overdue ? "overdue-row" : ""}">
+          <td class="center">${idx + 1}</td>
+          <td>${fmtPretty(a.dateApplied)}</td>
+          <td><strong>${esc(a.company)}</strong>${overdue ? '<span class="overdue-pill">FOLLOW UP</span>' : ""}</td>
+          <td>${esc(a.role)}</td>
+          <td>${esc(a.category)}</td>
+          <td>${esc(a.location)}</td>
+          <td>${esc(a.source)}</td>
+          <td>${a.jobLink ? `<a href="${esc(a.jobLink)}" target="_blank" rel="noopener">Open Link</a>` : "-"}</td>
+          <td class="center">${esc(a.resumeVersion)}</td>
+          <td class="center">${esc(a.referralAsked)}</td>
+          <td>
+            <select class="badge ${statusClass(a.status)}" onchange="updateAppStatus(${a.id}, this.value)" style="border:none; cursor:pointer;">
+              ${opts}
+            </select>
+          </td>
+          <td>${fmtPretty(fu)}</td>
+          <td>${esc(a.notes)}</td>
+          <td class="center"><button class="del-btn" onclick="deleteApp(${a.id})">Delete</button></td>
+        </tr>`;
+      }).join("");
+    }
+
+    function renderDailyTarget() {
+      const today = todayISO();
+      let days = [];
+      let streak = 0;
+      let totalAll = 0, totalDirect = 0, totalAI = 0, totalStretch = 0, totalRefs = 0, metDays = 0, maxStreak = 0;
+
+      for (let offset = -13; offset <= 0; offset++) {
+        const d = addDaysISO(today, offset);
+        const dayApps = apps.filter(a => a.dateApplied === d);
+        const direct = dayApps.filter(a => a.category === CATEGORIES[0]).length;
+        const ai = dayApps.filter(a => a.category === CATEGORIES[1]).length;
+        const stretch = dayApps.filter(a => a.category === CATEGORIES[2]).length;
+        const refTrackerCount = refs.filter(r => r.sentDate === d).length;
+        const appRefCount = dayApps.filter(a => a.referralAsked === "Y").length;
+        const refSent = Math.max(refTrackerCount, appRefCount);
+        const target = isWeekendISO(d) ? 2 : 5;
+        const met = dayApps.length >= target;
+        streak = met ? streak + 1 : 0;
+        if (met) metDays++;
+        if (streak > maxStreak) maxStreak = streak;
+        totalAll += dayApps.length; totalDirect += direct; totalAI += ai; totalStretch += stretch; totalRefs += refSent;
+        days.push({ d, total: dayApps.length, direct, ai, stretch, refSent, met, streak, target });
+      }
+
+      const todayRow = days[days.length - 1];
+      const yesterdayRow = days[days.length - 2];
+      const activeStreak = todayRow.met ? todayRow.streak : yesterdayRow.streak;
+
+      document.getElementById("daily-kpis").innerHTML = [
+        ["Today's Date", fmtPretty(today)],
+        ["Applied Today", todayRow.total],
+        ["Today's Target", todayRow.target],
+        ["14-Day Total", totalAll],
+        ["14-Day Direct Match", totalDirect],
+        ["14-Day AI + Stretch", totalAI + totalStretch],
+        ["14-Day Referrals", totalRefs],
+        ["Active Streak (Days)", activeStreak]
+      ].map(([l, v]) => `<div class="kpi-card"><div class="kpi-label">${l}</div><div class="kpi-value">${v}</div></div>`).join("");
+
+      document.getElementById("daily-tbody").innerHTML = days.map(r => `<tr>
+        <td>${fmtDayPretty(r.d)}</td>
+        <td class="center"><strong>${r.total}</strong></td>
+        <td class="center">${r.direct}</td>
+        <td class="center">${r.ai}</td>
+        <td class="center">${r.stretch}</td>
+        <td class="center">${r.refSent}</td>
+        <td class="center"><span class="${r.met ? "yes-pill" : "no-pill"}">${r.met ? "Yes" : "No"}</span></td>
+        <td class="center"><strong>${r.streak}</strong></td>
+      </tr>`).join("");
+
+      document.getElementById("daily-tfoot").innerHTML = `<tr>
+        <td>14-Day Total</td>
+        <td class="center">${totalAll}</td>
+        <td class="center">${totalDirect}</td>
+        <td class="center">${totalAI}</td>
+        <td class="center">${totalStretch}</td>
+        <td class="center">${totalRefs}</td>
+        <td class="center">${metDays} / 14 met</td>
+        <td class="center">${maxStreak} max</td>
+      </tr>`;
+    }
+
+    function renderWeeklySummary() {
+      const today = todayISO();
+      const week1Start = "2026-11-23";
+      const responseSet = new Set(["Test/Assessment", "Interview", "Offer", "Rejected"]);
+      let weeks = [];
+      let sumApps = 0, sumTargetToDate = 0, sumResp = 0, sumInt = 0;
+
+      for (let i = 0; i < 16; i++) {
+        const start = addDaysISO(week1Start, i * 7);
+        const end = addDaysISO(start, 6);
+        const wApps = apps.filter(a => a.dateApplied >= start && a.dateApplied <= end);
+        const target = Number(weekTargets[i] ?? 30);
+        const resp = wApps.filter(a => responseSet.has(a.status)).length;
+        const interviews = wApps.filter(a => a.status === "Interview" || a.status === "Offer").length;
+        const pct = target > 0 ? (wApps.length / target) * 100 : 0;
+        const respRate = wApps.length > 0 ? (resp / wApps.length) * 100 : 0;
+
+        sumApps += wApps.length;
+        if (start <= today) sumTargetToDate += target;
+        sumResp += resp;
+        sumInt += interviews;
+
+        weeks.push({ i, label: `Week ${i + 1}`, start, end, count: wApps.length, target, pct, resp, interviews, respRate });
+      }
+
+      const overallPct = sumTargetToDate > 0 ? (sumApps / sumTargetToDate) * 100 : 0;
+      const overallRespRate = sumApps > 0 ? (sumResp / sumApps) * 100 : 0;
+
+      document.getElementById("weekly-kpis").innerHTML = [
+        ["Total Applications", sumApps],
+        ["Overall Target % (to date)", overallPct.toFixed(1) + "%"],
+        ["Total Responses", sumResp],
+        ["Total Interviews (incl. Offers)", sumInt],
+        ["Overall Response Rate", overallRespRate.toFixed(1) + "%"],
+      ].map(([l, v]) => `<div class="kpi-card"><div class="kpi-label">${l}</div><div class="kpi-value">${v}</div></div>`).join("");
+
+      document.getElementById("weekly-tbody").innerHTML = weeks.map(w => `<tr>
+        <td><strong>${w.label}</strong></td>
+        <td>${fmtPretty(w.start)}</td>
+        <td>${fmtPretty(w.end)}</td>
+        <td class="center"><strong>${w.count}</strong></td>
+        <td class="center"><input type="number" min="0" value="${w.target}" style="width:68px; text-align:center;" onchange="weekTargets[${w.i}]=Number(this.value); saveState(); renderWeeklySummary();" /></td>
+        <td class="center">${w.pct.toFixed(1)}%</td>
+        <td class="center">${w.resp}</td>
+        <td class="center">${w.interviews}</td>
+        <td class="center">${w.respRate.toFixed(1)}%</td>
+      </tr>`).join("");
+
+      document.getElementById("weekly-tfoot").innerHTML = `<tr>
+        <td>Total / Overall</td>
+        <td>${fmtPretty(weeks[0].start)}</td>
+        <td>${fmtPretty(weeks[weeks.length - 1].end)}</td>
+        <td class="center">${sumApps}</td>
+        <td class="center">${sumTargetToDate}</td>
+        <td class="center">${overallPct.toFixed(1)}%</td>
+        <td class="center">${sumResp}</td>
+        <td class="center">${sumInt}</td>
+        <td class="center">${overallRespRate.toFixed(1)}%</td>
+      </tr>`;
+
+      const maxVal = Math.max(35, ...weeks.map(w => Math.max(w.count, w.target)));
+      const W = 980, H = 250, padL = 42, padB = 34, padT = 18;
+      const plotW = W - padL - 20, plotH = H - padT - padB;
+      const groupW = plotW / weeks.length;
+
+      let bars = "";
+      for (let g = 0; g <= 4; g++) {
+        const val = Math.round((maxVal / 4) * g);
+        const y = padT + plotH - (val / maxVal) * plotH;
+        bars += `<line x1="${padL}" y1="${y}" x2="${W - 15}" y2="${y}" stroke="#e2e8f0" />`;
+        bars += `<text x="${padL - 8}" y="${y + 4}" font-size="10" fill="#64748b" text-anchor="end">${val}</text>`;
+      }
+      weeks.forEach((w, idx) => {
+        const x0 = padL + idx * groupW + 8;
+        const bw = Math.max(10, (groupW - 20) / 2);
+        const hApp = (w.count / maxVal) * plotH;
+        const hTgt = (w.target / maxVal) * plotH;
+        bars += `<rect x="${x0}" y="${padT + plotH - hApp}" width="${bw}" height="${hApp}" rx="3" fill="#2563eb"><title>${w.label}: ${w.count} apps</title></rect>`;
+        bars += `<rect x="${x0 + bw + 2}" y="${padT + plotH - hTgt}" width="${bw}" height="${hTgt}" rx="3" fill="#cbd5e1"><title>${w.label} Target: ${w.target}</title></rect>`;
+        bars += `<text x="${x0 + bw}" y="${H - 12}" font-size="10" fill="#475569" text-anchor="middle">W${idx + 1}</text>`;
+      });
+
+      document.getElementById("weekly-chart").innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%; max-width:1020px; height:auto;">
+          ${bars}
+        </svg>
+        <div style="display:flex; gap:18px; font-size:12px; color:#475569; margin-top:4px;">
+          <span><span style="display:inline-block;width:11px;height:11px;background:#2563eb;border-radius:2px;margin-right:5px;"></span>Total Applications</span>
+          <span><span style="display:inline-block;width:11px;height:11px;background:#cbd5e1;border-radius:2px;margin-right:5px;"></span>Target</span>
+        </div>`;
+    }
+
+    function renderReferrals() {
+      const today = todayISO();
+      document.getElementById("ref-tbody").innerHTML = refs.map(r => {
+        const fu = addDaysISO(r.sentDate, 7);
+        const overdue = fu && fu < today && r.reply !== "Y";
+        return `<tr class="${overdue ? "overdue-row" : ""}">
+          <td><strong>${esc(r.company)}</strong>${overdue ? '<span class="overdue-pill">FOLLOW UP</span>' : ""}</td>
+          <td>${esc(r.personName)}</td>
+          <td>${r.linkedinLink ? `<a href="${esc(r.linkedinLink)}" target="_blank" rel="noopener">LinkedIn</a>` : "-"}</td>
+          <td>${fmtPretty(r.sentDate)}</td>
+          <td class="center">
+            <select class="${r.reply === "Y" ? "yes-pill" : "no-pill"}" style="border:none; cursor:pointer;" onchange="toggleReply(${r.id}, this.value)">
+              <option ${r.reply === "Y" ? "selected" : ""}>Y</option>
+              <option ${r.reply === "N" ? "selected" : ""}>N</option>
+            </select>
+          </td>
+          <td>${fmtPretty(fu)}</td>
+          <td>${esc(r.notes)}</td>
+          <td class="center"><button class="del-btn" onclick="deleteRef(${r.id})">Delete</button></td>
+        </tr>`;
+      }).join("");
+    }
+
+    function exportCSV() {
+      const header = ["S.No","Date Applied","Company","Role","Category","Location","Source","Job Link","Resume Version","Referral Asked","Status","Follow-up Date","Notes"];
+      const rows = apps.map((a, i) => [
+        i + 1, a.dateApplied, a.company, a.role, a.category, a.location, a.source, a.jobLink,
+        a.resumeVersion, a.referralAsked, a.status, addDaysISO(a.dateApplied, 7), a.notes
+      ].map(v => '"' + String(v || "").replace(/"/g, '""') + '"').join(","));
+      const blob = new Blob([header.join(",") + "\n" + rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "Job_Applications_Export.csv";
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function renderAll() {
+      renderApplications();
+      renderDailyTarget();
+      renderWeeklySummary();
+      renderReferrals();
+    }
+
+    document.getElementById("f-date").value = todayISO();
+    document.getElementById("r-date").value = todayISO();
+    renderAll();
+  </script>
+</body>
+</html>
