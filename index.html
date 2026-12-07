@@ -119,6 +119,11 @@
       margin-bottom: 16px;
       font-size: 13px;
     }
+    .alert-banner.info {
+      background: #eff6ff;
+      border-color: #bfdbfe;
+      color: #1e40af;
+    }
     .alert-banner.show { display: block; }
 
     .kpi-grid {
@@ -684,6 +689,17 @@ service cloud.firestore {
     const STORAGE_KEY_REFS = "job_tracker_refs_v1";
     const STORAGE_KEY_TARGETS = "job_tracker_week_targets_v1";
     const STORAGE_KEY_FB_CONFIG = "job_tracker_firebase_config_v1";
+    const STORAGE_KEY_FB_DISABLED = "job_tracker_firebase_disabled_v1";
+
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDZ_Q3doRU5PGOQ8gP_xc7hr_DLNMDim0g",
+      authDomain: "linkedin-e3a48.firebaseapp.com",
+      projectId: "linkedin-e3a48",
+      storageBucket: "linkedin-e3a48.firebasestorage.app",
+      messagingSenderId: "269420133319",
+      appId: "1:269420133319:web:3540725e913f274190b7e2",
+      measurementId: "G-EPWM5QWCTE"
+    };
 
     const STATUSES = ["Applied","Resume Viewed","Test/Assessment","Interview","Offer","Rejected","No Response"];
     const CATEGORIES = ["Direct Match (Full Stack/MERN/React/Node)","AI/GenAI","Stretch (Testing/Java/SDET)"];
@@ -702,18 +718,27 @@ service cloud.firestore {
       projectId: ""
     };
 
-    function setDbStatus(mode, text, errBanner) {
+    function setDbStatus(mode, text, bannerHtml, isInfo = false) {
       const pill = document.getElementById("db-pill");
       const label = document.getElementById("db-pill-text");
       const banner = document.getElementById("fb-alert");
       pill.className = "status-pill " + mode;
       label.textContent = text;
-      if (errBanner) {
-        banner.innerHTML = errBanner;
-        banner.classList.add("show");
+      if (bannerHtml) {
+        banner.innerHTML = bannerHtml;
+        banner.className = "alert-banner show" + (isInfo ? " info" : "");
       } else {
-        banner.classList.remove("show");
+        banner.className = "alert-banner";
       }
+    }
+
+    function showWriteError(err) {
+      console.error("Firestore write error:", err);
+      setDbStatus(
+        "err",
+        "Firebase Write Error",
+        `<strong>Firestore Error (${esc(err.code || "error")}):</strong> ${esc(err.message)}. Make sure your Firestore <strong>Rules</strong> allow read/write (e.g. <code>allow read, write: if true;</code>) and are published.`
+      );
     }
 
     function parseFirebaseConfig(raw) {
@@ -777,8 +802,17 @@ service cloud.firestore {
         const qApps = fsMod.query(fsMod.collection(db, "applications"), fsMod.orderBy("dateApplied", "asc"));
         const unsubApps = fsMod.onSnapshot(qApps, (snap) => {
           fb.connected = true;
-          setDbStatus("live", `Firestore Live: ${cfg.projectId}`, "");
           apps = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          if (snap.empty) {
+            setDbStatus(
+              "live",
+              `Firestore Live: ${cfg.projectId}`,
+              `Connected to Cloud Firestore (<strong>${esc(cfg.projectId)}</strong>). Your database is currently empty — add a row above or <button type="button" class="btn btn-primary" style="padding:4px 10px; margin-left:6px;" onclick="resetToSamples()">Seed 5 Sample Rows to Firestore</button>`,
+              true
+            );
+          } else {
+            setDbStatus("live", `Firestore Live: ${cfg.projectId}`, "");
+          }
           saveLocalState();
           renderAll();
         }, handleErr);
@@ -819,9 +853,10 @@ service cloud.firestore {
 
     function openFirebaseModal() {
       const saved = localStorage.getItem(STORAGE_KEY_FB_CONFIG);
-      if (saved) {
-        try { document.getElementById("fb-config-input").value = JSON.stringify(JSON.parse(saved), null, 2); } catch (_) {}
-      }
+      try {
+        const cfgToShow = saved ? JSON.parse(saved) : DEFAULT_FIREBASE_CONFIG;
+        document.getElementById("fb-config-input").value = JSON.stringify(cfgToShow, null, 2);
+      } catch (_) {}
       document.getElementById("fb-modal-msg").textContent = fb.connected
         ? `Currently connected to Cloud Firestore project: ${fb.projectId}`
         : "Currently using browser localStorage. Paste your Firebase config to sync to Cloud Firestore.";
@@ -835,6 +870,7 @@ service cloud.firestore {
       const msgEl = document.getElementById("fb-modal-msg");
       try {
         const cfg = parseFirebaseConfig(document.getElementById("fb-config-input").value);
+        localStorage.removeItem(STORAGE_KEY_FB_DISABLED);
         localStorage.setItem(STORAGE_KEY_FB_CONFIG, JSON.stringify(cfg));
         msgEl.style.color = "#166534";
         msgEl.textContent = "Config saved! Connecting to Firestore...";
@@ -848,6 +884,7 @@ service cloud.firestore {
 
     function disconnectFirebase() {
       cleanupFirebaseListeners();
+      localStorage.setItem(STORAGE_KEY_FB_DISABLED, "1");
       localStorage.removeItem(STORAGE_KEY_FB_CONFIG);
       setDbStatus("local", "Local Mode (Click to Connect Firebase)", "");
       document.getElementById("fb-modal-msg").style.color = "#475569";
@@ -942,7 +979,12 @@ service cloud.firestore {
         notes: document.getElementById("f-notes").value.trim(),
       };
       if (fb.connected && fb.db && fb.mod) {
-        await fb.mod.addDoc(fb.mod.collection(fb.db, "applications"), payload);
+        try {
+          await fb.mod.addDoc(fb.mod.collection(fb.db, "applications"), payload);
+        } catch (err) {
+          showWriteError(err);
+          return;
+        }
       } else {
         apps.push({ id: "app-" + Date.now(), ...payload });
         saveLocalState();
@@ -954,7 +996,11 @@ service cloud.firestore {
 
     async function updateAppStatus(id, val) {
       if (fb.connected && fb.db && fb.mod) {
-        await fb.mod.updateDoc(fb.mod.doc(fb.db, "applications", String(id)), { status: val });
+        try {
+          await fb.mod.updateDoc(fb.mod.doc(fb.db, "applications", String(id)), { status: val });
+        } catch (err) {
+          showWriteError(err);
+        }
       } else {
         const item = apps.find(a => String(a.id) === String(id));
         if (item) { item.status = val; saveLocalState(); renderAll(); }
@@ -963,7 +1009,11 @@ service cloud.firestore {
 
     async function deleteApp(id) {
       if (fb.connected && fb.db && fb.mod) {
-        await fb.mod.deleteDoc(fb.mod.doc(fb.db, "applications", String(id)));
+        try {
+          await fb.mod.deleteDoc(fb.mod.doc(fb.db, "applications", String(id)));
+        } catch (err) {
+          showWriteError(err);
+        }
       } else {
         apps = apps.filter(a => String(a.id) !== String(id));
         saveLocalState();
@@ -982,7 +1032,12 @@ service cloud.firestore {
         notes: document.getElementById("r-notes").value.trim(),
       };
       if (fb.connected && fb.db && fb.mod) {
-        await fb.mod.addDoc(fb.mod.collection(fb.db, "referrals"), payload);
+        try {
+          await fb.mod.addDoc(fb.mod.collection(fb.db, "referrals"), payload);
+        } catch (err) {
+          showWriteError(err);
+          return;
+        }
       } else {
         refs.push({ id: "ref-" + Date.now(), ...payload });
         saveLocalState();
@@ -994,7 +1049,11 @@ service cloud.firestore {
 
     async function toggleReply(id, val) {
       if (fb.connected && fb.db && fb.mod) {
-        await fb.mod.updateDoc(fb.mod.doc(fb.db, "referrals", String(id)), { reply: val });
+        try {
+          await fb.mod.updateDoc(fb.mod.doc(fb.db, "referrals", String(id)), { reply: val });
+        } catch (err) {
+          showWriteError(err);
+        }
       } else {
         const r = refs.find(x => String(x.id) === String(id));
         if (r) { r.reply = val; saveLocalState(); renderAll(); }
@@ -1003,7 +1062,11 @@ service cloud.firestore {
 
     async function deleteRef(id) {
       if (fb.connected && fb.db && fb.mod) {
-        await fb.mod.deleteDoc(fb.mod.doc(fb.db, "referrals", String(id)));
+        try {
+          await fb.mod.deleteDoc(fb.mod.doc(fb.db, "referrals", String(id)));
+        } catch (err) {
+          showWriteError(err);
+        }
       } else {
         refs = refs.filter(x => String(x.id) !== String(id));
         saveLocalState();
@@ -1015,7 +1078,11 @@ service cloud.firestore {
       weekTargets[idx] = Number(val);
       saveLocalState();
       if (fb.connected && fb.db && fb.mod) {
-        await fb.mod.setDoc(fb.mod.doc(fb.db, "settings", "weeklyTargets"), { targets: weekTargets });
+        try {
+          await fb.mod.setDoc(fb.mod.doc(fb.db, "settings", "weeklyTargets"), { targets: weekTargets });
+        } catch (err) {
+          showWriteError(err);
+        }
       } else {
         renderWeeklySummary();
       }
@@ -1025,8 +1092,12 @@ service cloud.firestore {
       const sampleApps = apps.filter(a => String(a.company).includes("[SAMPLE]") || String(a.notes).includes("[SAMPLE"));
       const sampleRefs = refs.filter(r => String(r.company).includes("[SAMPLE]") || String(r.notes).includes("[SAMPLE"));
       if (fb.connected && fb.db && fb.mod) {
-        for (const a of sampleApps) await fb.mod.deleteDoc(fb.mod.doc(fb.db, "applications", String(a.id)));
-        for (const r of sampleRefs) await fb.mod.deleteDoc(fb.mod.doc(fb.db, "referrals", String(r.id)));
+        try {
+          for (const a of sampleApps) await fb.mod.deleteDoc(fb.mod.doc(fb.db, "applications", String(a.id)));
+          for (const r of sampleRefs) await fb.mod.deleteDoc(fb.mod.doc(fb.db, "referrals", String(r.id)));
+        } catch (err) {
+          showWriteError(err);
+        }
       } else {
         apps = apps.filter(a => !sampleApps.includes(a));
         refs = refs.filter(r => !sampleRefs.includes(r));
@@ -1037,13 +1108,17 @@ service cloud.firestore {
 
     async function resetToSamples() {
       if (fb.connected && fb.db && fb.mod) {
-        for (const a of INITIAL_APPS) {
-          const { id, ...payload } = a;
-          await fb.mod.setDoc(fb.mod.doc(fb.db, "applications", id), payload);
-        }
-        for (const r of INITIAL_REFS) {
-          const { id, ...payload } = r;
-          await fb.mod.setDoc(fb.mod.doc(fb.db, "referrals", id), payload);
+        try {
+          for (const a of INITIAL_APPS) {
+            const { id, ...payload } = a;
+            await fb.mod.setDoc(fb.mod.doc(fb.db, "applications", id), payload);
+          }
+          for (const r of INITIAL_REFS) {
+            const { id, ...payload } = r;
+            await fb.mod.setDoc(fb.mod.doc(fb.db, "referrals", id), payload);
+          }
+        } catch (err) {
+          showWriteError(err);
         }
       } else {
         apps = structuredClone(INITIAL_APPS);
@@ -1305,11 +1380,11 @@ service cloud.firestore {
     document.getElementById("r-date").value = todayISO();
     renderAll();
 
-    // Auto-connect if Firebase config was previously saved in browser
-    const savedFb = localStorage.getItem(STORAGE_KEY_FB_CONFIG);
-    if (savedFb) {
+    // Auto-connect to embedded Firebase project unless manually disconnected
+    if (localStorage.getItem(STORAGE_KEY_FB_DISABLED) !== "1") {
+      const savedFb = localStorage.getItem(STORAGE_KEY_FB_CONFIG);
       try {
-        connectFirestore(JSON.parse(savedFb));
+        connectFirestore(savedFb ? JSON.parse(savedFb) : DEFAULT_FIREBASE_CONFIG);
       } catch (_) {}
     }
   </script>
