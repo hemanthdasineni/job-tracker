@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Job Application Tracker — Interactive Dashboard</title>
+  <title>Job Application Tracker — Firebase &amp; Dashboard</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -40,9 +40,29 @@
       gap: 12px;
       margin-bottom: 16px;
     }
-    .header-top h1 { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -0.02em; }
+    .header-top h1 { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -0.02em; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .header-top p { margin: 4px 0 0; font-size: 13px; color: #cbd5e1; }
-    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+    .status-pill.local { background: rgba(245, 158, 11, 0.2); color: #fde68a; }
+    .status-pill.live { background: rgba(34, 197, 94, 0.22); color: #bbf7d0; }
+    .status-pill.err { background: rgba(239, 68, 68, 0.25); color: #fecaca; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .local .dot { background: #f59e0b; }
+    .live .dot { background: #22c55e; }
+    .err .dot { background: #ef4444; }
+
     .btn {
       border: 1px solid rgba(255,255,255,0.22);
       background: rgba(255,255,255,0.1);
@@ -57,8 +77,12 @@
     .btn:hover { background: rgba(255,255,255,0.2); }
     .btn-primary { background: #4f46e5; border-color: #6366f1; color: #fff; }
     .btn-primary:hover { background: #4338ca; }
+    .btn-firebase { background: #ea580c; border-color: #f97316; color: #fff; }
+    .btn-firebase:hover { background: #c2410c; }
     .btn-danger { background: #dc2626; border-color: #ef4444; color: #fff; }
     .btn-danger:hover { background: #b91c1c; }
+    .btn-outline { background: #fff; color: var(--text); border: 1px solid #cbd5e1; }
+    .btn-outline:hover { background: #f8fafc; }
 
     .tabs { display: flex; gap: 6px; overflow-x: auto; }
     .tab-btn {
@@ -84,6 +108,18 @@
     main { max-width: 1440px; margin: 22px auto; padding: 0 22px 48px; }
     .panel { display: none; }
     .panel.active { display: block; }
+
+    .alert-banner {
+      display: none;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #991b1b;
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      font-size: 13px;
+    }
+    .alert-banner.show { display: block; }
 
     .kpi-grid {
       display: grid;
@@ -124,13 +160,14 @@
       margin-bottom: 14px;
     }
     .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    input[type="text"], input[type="date"], input[type="url"], input[type="number"], select {
+    input[type="text"], input[type="date"], input[type="url"], input[type="number"], select, textarea {
       border: 1px solid #cbd5e1;
       border-radius: 7px;
       padding: 6px 10px;
       font-size: 13px;
       background: #fff;
       color: var(--text);
+      font-family: inherit;
     }
     .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; }
@@ -217,19 +254,67 @@
     a { color: #2563eb; text-decoration: none; }
     a:hover { text-decoration: underline; }
     tfoot td { background: #e2e8f0 !important; font-weight: 700; border-top: 2px solid #475569; }
+
+    /* Modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 50;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 14px;
+      max-width: 640px;
+      width: 100%;
+      padding: 22px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.3);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal h2 { margin: 0 0 6px; font-size: 18px; }
+    .modal p { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+    .modal pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      overflow-x: auto;
+    }
+    .modal textarea {
+      width: 100%;
+      min-height: 150px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      margin-bottom: 10px;
+    }
+    .modal-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-top: 10px; }
   </style>
 </head>
 <body>
   <header>
     <div class="header-top">
       <div>
-        <h1>Job Application Tracker</h1>
-        <p>B.Tech CSE Final-Year Fresher &bull; MERN + GenAI/LLM &bull; Hyderabad / Bengaluru / Remote &bull; Interactive Chrome View</p>
+        <h1>
+          Job Application Tracker
+          <span id="db-pill" class="status-pill local" onclick="openFirebaseModal()" title="Click to configure Cloud Firestore">
+            <span class="dot"></span>
+            <span id="db-pill-text">Local Mode (Click to Connect Firebase)</span>
+          </span>
+        </h1>
+        <p>B.Tech CSE Final-Year Fresher &bull; MERN + GenAI/LLM &bull; Hyderabad / Bengaluru / Remote</p>
       </div>
       <div class="header-actions">
-        <button class="btn" onclick="exportCSV()">Export Applications CSV</button>
+        <button class="btn btn-firebase" onclick="openFirebaseModal()">Connect Firebase</button>
+        <button class="btn" onclick="exportCSV()">Export CSV</button>
         <button class="btn btn-danger" onclick="clearSamples()">Delete [SAMPLE] Rows</button>
-        <button class="btn" onclick="resetToExcel()">Reset to Sample Data</button>
+        <button class="btn" onclick="resetToSamples()">Reset Sample Data</button>
       </div>
     </div>
     <div class="tabs">
@@ -242,6 +327,8 @@
   </header>
 
   <main>
+    <div id="fb-alert" class="alert-banner"></div>
+
     <section id="tab-applications" class="panel active">
       <div class="card">
         <div class="toolbar">
@@ -460,10 +547,48 @@
     </section>
   </main>
 
+  <!-- FIREBASE CONFIG MODAL -->
+  <div id="fb-modal" class="modal-backdrop" onclick="if(event.target===this) closeFirebaseModal()">
+    <div class="modal">
+      <h2>Connect Cloud Firestore</h2>
+      <p>
+        1. In <a href="https://console.firebase.google.com/" target="_blank" rel="noopener">Firebase Console</a>, create a project &rarr; <strong>Firestore Database</strong> (Start in test mode, or set rules below).<br />
+        2. Go to <strong>Project Settings &rarr; Your apps &rarr; Web (&lt;/&gt;)</strong> and paste your <code>firebaseConfig</code> snippet (JS object or JSON) below:
+      </p>
+      <textarea id="fb-config-input" placeholder='Paste firebaseConfig here, e.g.:
+const firebaseConfig = {
+  apiKey: "AIza...",
+  authDomain: "your-app.firebaseapp.com",
+  projectId: "your-app",
+  storageBucket: "your-app.firebasestorage.app",
+  messagingSenderId: "123456789",
+  appId: "1:123456789:web:abc..."
+};'></textarea>
+      <div id="fb-modal-msg" style="font-size:12.5px; margin-bottom:8px;"></div>
+      <details style="font-size:12px; color:#475569; margin-bottom:8px;">
+        <summary style="cursor:pointer; font-weight:600;">Firestore Rules (Single-User Mode)</summary>
+        <pre>rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if true;
+    }
+  }
+}</pre>
+      </details>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" onclick="disconnectFirebase()">Disconnect (Use Local)</button>
+        <button type="button" class="btn btn-outline" onclick="migrateLocalToFirestore()">Push Local Rows to Firestore</button>
+        <button type="button" class="btn btn-outline" onclick="closeFirebaseModal()">Close</button>
+        <button type="button" class="btn btn-firebase" onclick="saveAndConnectFirebase()">Save &amp; Connect</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const INITIAL_APPS = [
       {
-        id: 1,
+        id: "sample-1",
         dateApplied: "2026-11-24",
         company: "[SAMPLE] Razorpay",
         role: "Software Engineer - Full Stack (MERN)",
@@ -477,7 +602,7 @@
         notes: "[SAMPLE - Delete] Overdue follow-up demo: Follow-up Date passed & Status is still Applied"
       },
       {
-        id: 2,
+        id: "sample-2",
         dateApplied: "2026-11-30",
         company: "[SAMPLE] Sarvam AI",
         role: "GenAI Engineer (Fresher / LLM)",
@@ -491,7 +616,7 @@
         notes: "[SAMPLE - Delete] Demonstrates AI/GenAI category & Interview (orange) status"
       },
       {
-        id: 3,
+        id: "sample-3",
         dateApplied: "2026-12-02",
         company: "[SAMPLE] Darwinbox",
         role: "Associate Software Engineer (React/Node)",
@@ -505,7 +630,7 @@
         notes: "[SAMPLE - Delete] Demonstrates Test/Assessment status & Hyderabad Direct Match"
       },
       {
-        id: 4,
+        id: "sample-4",
         dateApplied: "2026-12-04",
         company: "[SAMPLE] BrowserStack",
         role: "SDET / Automation Testing Fresher",
@@ -519,7 +644,7 @@
         notes: "[SAMPLE - Delete] Demonstrates Stretch category & Rejected (red) status"
       },
       {
-        id: 5,
+        id: "sample-5",
         dateApplied: "2026-12-06",
         company: "[SAMPLE] Postman",
         role: "Full Stack Developer (Node.js + LLM)",
@@ -530,13 +655,13 @@
         resumeVersion: "Full Stack",
         referralAsked: "Y",
         status: "Offer",
-        notes: "[SAMPLE - Delete] Demonstrates Offer (green) status; clear rows 2-6 before real use"
+        notes: "[SAMPLE - Delete] Demonstrates Offer (green) status; delete sample rows before real use"
       }
     ];
 
     const INITIAL_REFS = [
       {
-        id: 1,
+        id: "sample-ref-1",
         company: "[SAMPLE] Razorpay",
         personName: "Ananya Sharma (SDE-2)",
         linkedinLink: "https://linkedin.com/in/sample-ananya",
@@ -545,22 +670,212 @@
         notes: "[SAMPLE - Delete] Follow-up overdue demo (Reply=N & Follow-up Date passed)"
       },
       {
-        id: 2,
+        id: "sample-ref-2",
         company: "[SAMPLE] Sarvam AI",
         personName: "Rohan Verma (ML Engineer)",
         linkedinLink: "https://linkedin.com/in/sample-rohan",
         sentDate: "2026-11-30",
         reply: "Y",
-        notes: "[SAMPLE - Delete] Referred for GenAI Engineer role; delete rows 2-3 when ready"
+        notes: "[SAMPLE - Delete] Referred for GenAI Engineer role; delete sample rows when ready"
       }
     ];
 
     const STORAGE_KEY_APPS = "job_tracker_apps_v1";
     const STORAGE_KEY_REFS = "job_tracker_refs_v1";
     const STORAGE_KEY_TARGETS = "job_tracker_week_targets_v1";
+    const STORAGE_KEY_FB_CONFIG = "job_tracker_firebase_config_v1";
 
     const STATUSES = ["Applied","Resume Viewed","Test/Assessment","Interview","Offer","Rejected","No Response"];
     const CATEGORIES = ["Direct Match (Full Stack/MERN/React/Node)","AI/GenAI","Stretch (Testing/Java/SDET)"];
+
+    let apps = JSON.parse(localStorage.getItem(STORAGE_KEY_APPS) || "null") || structuredClone(INITIAL_APPS);
+    let refs = JSON.parse(localStorage.getItem(STORAGE_KEY_REFS) || "null") || structuredClone(INITIAL_REFS);
+    let weekTargets = JSON.parse(localStorage.getItem(STORAGE_KEY_TARGETS) || "{}");
+
+    // Firebase runtime state
+    let fb = {
+      connected: false,
+      app: null,
+      db: null,
+      mod: null,
+      unsubs: [],
+      projectId: ""
+    };
+
+    function setDbStatus(mode, text, errBanner) {
+      const pill = document.getElementById("db-pill");
+      const label = document.getElementById("db-pill-text");
+      const banner = document.getElementById("fb-alert");
+      pill.className = "status-pill " + mode;
+      label.textContent = text;
+      if (errBanner) {
+        banner.innerHTML = errBanner;
+        banner.classList.add("show");
+      } else {
+        banner.classList.remove("show");
+      }
+    }
+
+    function parseFirebaseConfig(raw) {
+      const txt = (raw || "").trim();
+      if (!txt) throw new Error("Please paste your firebaseConfig.");
+      // Try pure JSON first
+      try {
+        const obj = JSON.parse(txt);
+        if (obj && obj.apiKey && obj.projectId) return obj;
+      } catch (_) {}
+      // Extract { ... } block from JS snippet (`const firebaseConfig = { ... };`)
+      const start = txt.indexOf("{");
+      const end = txt.lastIndexOf("}");
+      if (start === -1 || end === -1 || end <= start) {
+        throw new Error("Could not find a valid { ... } config object.");
+      }
+      const body = txt.slice(start, end + 1);
+      // Extract known Firebase keys safely with regex (no eval)
+      const keys = ["apiKey","authDomain","projectId","storageBucket","messagingSenderId","appId","measurementId","databaseURL"];
+      const cfg = {};
+      for (const k of keys) {
+        const re = new RegExp(`["']?${k}["']?\\s*:\\s*["']([^"']+)["']`);
+        const m = body.match(re);
+        if (m) cfg[k] = m[1].trim();
+      }
+      if (!cfg.apiKey || !cfg.projectId) {
+        throw new Error("Config must include at least apiKey and projectId.");
+      }
+      return cfg;
+    }
+
+    async function connectFirestore(cfg) {
+      cleanupFirebaseListeners();
+      try {
+        setDbStatus("local", "Connecting to Firebase...", "");
+        const [appMod, fsMod] = await Promise.all([
+          import("https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js"),
+          import("https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js")
+        ]);
+
+        const appName = "job-tracker-" + cfg.projectId;
+        const existing = appMod.getApps().find(a => a.name === appName);
+        const app = existing || appMod.initializeApp(cfg, appName);
+        const db = fsMod.getFirestore(app);
+
+        fb.app = app;
+        fb.db = db;
+        fb.mod = fsMod;
+        fb.projectId = cfg.projectId;
+
+        const handleErr = (err) => {
+          console.error("Firestore error:", err);
+          fb.connected = false;
+          setDbStatus(
+            "err",
+            "Firebase Error (Click to Fix)",
+            `<strong>Firestore Error (${esc(err.code || "error")}):</strong> ${esc(err.message)}. Check your Firestore Security Rules in Firebase Console or click <strong>Connect Firebase</strong>.`
+          );
+        };
+
+        const qApps = fsMod.query(fsMod.collection(db, "applications"), fsMod.orderBy("dateApplied", "asc"));
+        const unsubApps = fsMod.onSnapshot(qApps, (snap) => {
+          fb.connected = true;
+          setDbStatus("live", `Firestore Live: ${cfg.projectId}`, "");
+          apps = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          saveLocalState();
+          renderAll();
+        }, handleErr);
+
+        const qRefs = fsMod.query(fsMod.collection(db, "referrals"), fsMod.orderBy("sentDate", "asc"));
+        const unsubRefs = fsMod.onSnapshot(qRefs, (snap) => {
+          refs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+          saveLocalState();
+          renderReferrals();
+          renderDailyTarget();
+        }, handleErr);
+
+        const unsubTargets = fsMod.onSnapshot(fsMod.doc(db, "settings", "weeklyTargets"), (docSnap) => {
+          if (docSnap.exists() && docSnap.data().targets) {
+            weekTargets = docSnap.data().targets;
+            saveLocalState();
+            renderWeeklySummary();
+          }
+        }, handleErr);
+
+        fb.unsubs = [unsubApps, unsubRefs, unsubTargets];
+      } catch (err) {
+        console.error(err);
+        fb.connected = false;
+        setDbStatus(
+          "err",
+          "Firebase Connection Failed",
+          `<strong>Could not connect to Firebase:</strong> ${esc(err.message)}. Running in local browser storage mode.`
+        );
+      }
+    }
+
+    function cleanupFirebaseListeners() {
+      fb.unsubs.forEach(fn => { try { fn(); } catch (_) {} });
+      fb.unsubs = [];
+      fb.connected = false;
+    }
+
+    function openFirebaseModal() {
+      const saved = localStorage.getItem(STORAGE_KEY_FB_CONFIG);
+      if (saved) {
+        try { document.getElementById("fb-config-input").value = JSON.stringify(JSON.parse(saved), null, 2); } catch (_) {}
+      }
+      document.getElementById("fb-modal-msg").textContent = fb.connected
+        ? `Currently connected to Cloud Firestore project: ${fb.projectId}`
+        : "Currently using browser localStorage. Paste your Firebase config to sync to Cloud Firestore.";
+      document.getElementById("fb-modal").classList.add("open");
+    }
+    function closeFirebaseModal() {
+      document.getElementById("fb-modal").classList.remove("open");
+    }
+
+    async function saveAndConnectFirebase() {
+      const msgEl = document.getElementById("fb-modal-msg");
+      try {
+        const cfg = parseFirebaseConfig(document.getElementById("fb-config-input").value);
+        localStorage.setItem(STORAGE_KEY_FB_CONFIG, JSON.stringify(cfg));
+        msgEl.style.color = "#166534";
+        msgEl.textContent = "Config saved! Connecting to Firestore...";
+        await connectFirestore(cfg);
+        closeFirebaseModal();
+      } catch (e) {
+        msgEl.style.color = "#dc2626";
+        msgEl.textContent = e.message;
+      }
+    }
+
+    function disconnectFirebase() {
+      cleanupFirebaseListeners();
+      localStorage.removeItem(STORAGE_KEY_FB_CONFIG);
+      setDbStatus("local", "Local Mode (Click to Connect Firebase)", "");
+      document.getElementById("fb-modal-msg").style.color = "#475569";
+      document.getElementById("fb-modal-msg").textContent = "Disconnected. Switched back to browser localStorage.";
+    }
+
+    async function migrateLocalToFirestore() {
+      const msgEl = document.getElementById("fb-modal-msg");
+      if (!fb.db || !fb.mod) {
+        msgEl.style.color = "#dc2626";
+        msgEl.textContent = "Connect to Firebase first, then click Push Local Rows to Firestore.";
+        return;
+      }
+      const { doc, setDoc } = fb.mod;
+      const localApps = JSON.parse(localStorage.getItem(STORAGE_KEY_APPS) || "null") || apps;
+      const localRefs = JSON.parse(localStorage.getItem(STORAGE_KEY_REFS) || "null") || refs;
+      for (const a of localApps) {
+        const { id, ...payload } = a;
+        await setDoc(doc(fb.db, "applications", String(id)), payload);
+      }
+      for (const r of localRefs) {
+        const { id, ...payload } = r;
+        await setDoc(doc(fb.db, "referrals", String(id)), payload);
+      }
+      await setDoc(doc(fb.db, "settings", "weeklyTargets"), { targets: weekTargets });
+      msgEl.style.color = "#166534";
+      msgEl.textContent = `Uploaded ${localApps.length} applications and ${localRefs.length} referrals to Firestore!`;
+    }
 
     function todayISO() {
       const d = new Date();
@@ -598,11 +913,7 @@
       return String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
     }
 
-    let apps = JSON.parse(localStorage.getItem(STORAGE_KEY_APPS) || "null") || structuredClone(INITIAL_APPS);
-    let refs = JSON.parse(localStorage.getItem(STORAGE_KEY_REFS) || "null") || structuredClone(INITIAL_REFS);
-    let weekTargets = JSON.parse(localStorage.getItem(STORAGE_KEY_TARGETS) || "{}");
-
-    function saveState() {
+    function saveLocalState() {
       localStorage.setItem(STORAGE_KEY_APPS, JSON.stringify(apps));
       localStorage.setItem(STORAGE_KEY_REFS, JSON.stringify(refs));
       localStorage.setItem(STORAGE_KEY_TARGETS, JSON.stringify(weekTargets));
@@ -615,10 +926,9 @@
       btn.classList.add("active");
     }
 
-    function addApplication(e) {
+    async function addApplication(e) {
       e.preventDefault();
-      apps.push({
-        id: Date.now(),
+      const payload = {
         dateApplied: document.getElementById("f-date").value,
         company: document.getElementById("f-company").value.trim(),
         role: document.getElementById("f-role").value.trim(),
@@ -630,62 +940,118 @@
         referralAsked: document.getElementById("f-ref").value,
         status: document.getElementById("f-status").value,
         notes: document.getElementById("f-notes").value.trim(),
-      });
-      saveState();
+      };
+      if (fb.connected && fb.db && fb.mod) {
+        await fb.mod.addDoc(fb.mod.collection(fb.db, "applications"), payload);
+      } else {
+        apps.push({ id: "app-" + Date.now(), ...payload });
+        saveLocalState();
+        renderAll();
+      }
       e.target.reset();
       document.getElementById("f-date").value = todayISO();
-      renderAll();
     }
 
-    function updateAppStatus(id, val) {
-      const item = apps.find(a => a.id === id);
-      if (item) { item.status = val; saveState(); renderAll(); }
-    }
-    function deleteApp(id) {
-      apps = apps.filter(a => a.id !== id);
-      saveState();
-      renderAll();
+    async function updateAppStatus(id, val) {
+      if (fb.connected && fb.db && fb.mod) {
+        await fb.mod.updateDoc(fb.mod.doc(fb.db, "applications", String(id)), { status: val });
+      } else {
+        const item = apps.find(a => String(a.id) === String(id));
+        if (item) { item.status = val; saveLocalState(); renderAll(); }
+      }
     }
 
-    function addReferral(e) {
+    async function deleteApp(id) {
+      if (fb.connected && fb.db && fb.mod) {
+        await fb.mod.deleteDoc(fb.mod.doc(fb.db, "applications", String(id)));
+      } else {
+        apps = apps.filter(a => String(a.id) !== String(id));
+        saveLocalState();
+        renderAll();
+      }
+    }
+
+    async function addReferral(e) {
       e.preventDefault();
-      refs.push({
-        id: Date.now(),
+      const payload = {
         company: document.getElementById("r-company").value.trim(),
         personName: document.getElementById("r-person").value.trim(),
         linkedinLink: document.getElementById("r-link").value.trim(),
         sentDate: document.getElementById("r-date").value,
         reply: document.getElementById("r-reply").value,
         notes: document.getElementById("r-notes").value.trim(),
-      });
-      saveState();
+      };
+      if (fb.connected && fb.db && fb.mod) {
+        await fb.mod.addDoc(fb.mod.collection(fb.db, "referrals"), payload);
+      } else {
+        refs.push({ id: "ref-" + Date.now(), ...payload });
+        saveLocalState();
+        renderAll();
+      }
       e.target.reset();
       document.getElementById("r-date").value = todayISO();
-      renderAll();
     }
 
-    function toggleReply(id, val) {
-      const r = refs.find(x => x.id === id);
-      if (r) { r.reply = val; saveState(); renderAll(); }
-    }
-    function deleteRef(id) {
-      refs = refs.filter(x => x.id !== id);
-      saveState();
-      renderAll();
+    async function toggleReply(id, val) {
+      if (fb.connected && fb.db && fb.mod) {
+        await fb.mod.updateDoc(fb.mod.doc(fb.db, "referrals", String(id)), { reply: val });
+      } else {
+        const r = refs.find(x => String(x.id) === String(id));
+        if (r) { r.reply = val; saveLocalState(); renderAll(); }
+      }
     }
 
-    function clearSamples() {
-      apps = apps.filter(a => !String(a.company).includes("[SAMPLE]") && !String(a.notes).includes("[SAMPLE"));
-      refs = refs.filter(r => !String(r.company).includes("[SAMPLE]") && !String(r.notes).includes("[SAMPLE"));
-      saveState();
-      renderAll();
+    async function deleteRef(id) {
+      if (fb.connected && fb.db && fb.mod) {
+        await fb.mod.deleteDoc(fb.mod.doc(fb.db, "referrals", String(id)));
+      } else {
+        refs = refs.filter(x => String(x.id) !== String(id));
+        saveLocalState();
+        renderAll();
+      }
     }
-    function resetToExcel() {
-      apps = structuredClone(INITIAL_APPS);
-      refs = structuredClone(INITIAL_REFS);
-      weekTargets = {};
-      saveState();
-      renderAll();
+
+    async function updateWeekTarget(idx, val) {
+      weekTargets[idx] = Number(val);
+      saveLocalState();
+      if (fb.connected && fb.db && fb.mod) {
+        await fb.mod.setDoc(fb.mod.doc(fb.db, "settings", "weeklyTargets"), { targets: weekTargets });
+      } else {
+        renderWeeklySummary();
+      }
+    }
+
+    async function clearSamples() {
+      const sampleApps = apps.filter(a => String(a.company).includes("[SAMPLE]") || String(a.notes).includes("[SAMPLE"));
+      const sampleRefs = refs.filter(r => String(r.company).includes("[SAMPLE]") || String(r.notes).includes("[SAMPLE"));
+      if (fb.connected && fb.db && fb.mod) {
+        for (const a of sampleApps) await fb.mod.deleteDoc(fb.mod.doc(fb.db, "applications", String(a.id)));
+        for (const r of sampleRefs) await fb.mod.deleteDoc(fb.mod.doc(fb.db, "referrals", String(r.id)));
+      } else {
+        apps = apps.filter(a => !sampleApps.includes(a));
+        refs = refs.filter(r => !sampleRefs.includes(r));
+        saveLocalState();
+        renderAll();
+      }
+    }
+
+    async function resetToSamples() {
+      if (fb.connected && fb.db && fb.mod) {
+        for (const a of INITIAL_APPS) {
+          const { id, ...payload } = a;
+          await fb.mod.setDoc(fb.mod.doc(fb.db, "applications", id), payload);
+        }
+        for (const r of INITIAL_REFS) {
+          const { id, ...payload } = r;
+          await fb.mod.setDoc(fb.mod.doc(fb.db, "referrals", id), payload);
+        }
+      } else {
+        apps = structuredClone(INITIAL_APPS);
+        refs = structuredClone(INITIAL_REFS);
+        weekTargets = {};
+        saveLocalState();
+        renderAll();
+      }
     }
 
     function renderApplications() {
@@ -711,6 +1077,7 @@
         const fu = addDaysISO(a.dateApplied, 7);
         const overdue = fu && fu < today && a.status === "Applied";
         const opts = STATUSES.map(s => `<option ${s === a.status ? "selected" : ""}>${esc(s)}</option>`).join("");
+        const safeId = esc(String(a.id));
         return `<tr class="${overdue ? "overdue-row" : ""}">
           <td class="center">${idx + 1}</td>
           <td>${fmtPretty(a.dateApplied)}</td>
@@ -723,13 +1090,13 @@
           <td class="center">${esc(a.resumeVersion)}</td>
           <td class="center">${esc(a.referralAsked)}</td>
           <td>
-            <select class="badge ${statusClass(a.status)}" onchange="updateAppStatus(${a.id}, this.value)" style="border:none; cursor:pointer;">
+            <select class="badge ${statusClass(a.status)}" onchange="updateAppStatus('${safeId}', this.value)" style="border:none; cursor:pointer;">
               ${opts}
             </select>
           </td>
           <td>${fmtPretty(fu)}</td>
           <td>${esc(a.notes)}</td>
-          <td class="center"><button class="del-btn" onclick="deleteApp(${a.id})">Delete</button></td>
+          <td class="center"><button class="del-btn" onclick="deleteApp('${safeId}')">Delete</button></td>
         </tr>`;
       }).join("");
     }
@@ -837,7 +1204,7 @@
         <td>${fmtPretty(w.start)}</td>
         <td>${fmtPretty(w.end)}</td>
         <td class="center"><strong>${w.count}</strong></td>
-        <td class="center"><input type="number" min="0" value="${w.target}" style="width:68px; text-align:center;" onchange="weekTargets[${w.i}]=Number(this.value); saveState(); renderWeeklySummary();" /></td>
+        <td class="center"><input type="number" min="0" value="${w.target}" style="width:68px; text-align:center;" onchange="updateWeekTarget(${w.i}, this.value)" /></td>
         <td class="center">${w.pct.toFixed(1)}%</td>
         <td class="center">${w.resp}</td>
         <td class="center">${w.interviews}</td>
@@ -893,20 +1260,21 @@
       document.getElementById("ref-tbody").innerHTML = refs.map(r => {
         const fu = addDaysISO(r.sentDate, 7);
         const overdue = fu && fu < today && r.reply !== "Y";
+        const safeId = esc(String(r.id));
         return `<tr class="${overdue ? "overdue-row" : ""}">
           <td><strong>${esc(r.company)}</strong>${overdue ? '<span class="overdue-pill">FOLLOW UP</span>' : ""}</td>
           <td>${esc(r.personName)}</td>
           <td>${r.linkedinLink ? `<a href="${esc(r.linkedinLink)}" target="_blank" rel="noopener">LinkedIn</a>` : "-"}</td>
           <td>${fmtPretty(r.sentDate)}</td>
           <td class="center">
-            <select class="${r.reply === "Y" ? "yes-pill" : "no-pill"}" style="border:none; cursor:pointer;" onchange="toggleReply(${r.id}, this.value)">
+            <select class="${r.reply === "Y" ? "yes-pill" : "no-pill"}" style="border:none; cursor:pointer;" onchange="toggleReply('${safeId}', this.value)">
               <option ${r.reply === "Y" ? "selected" : ""}>Y</option>
               <option ${r.reply === "N" ? "selected" : ""}>N</option>
             </select>
           </td>
           <td>${fmtPretty(fu)}</td>
           <td>${esc(r.notes)}</td>
-          <td class="center"><button class="del-btn" onclick="deleteRef(${r.id})">Delete</button></td>
+          <td class="center"><button class="del-btn" onclick="deleteRef('${safeId}')">Delete</button></td>
         </tr>`;
       }).join("");
     }
@@ -936,6 +1304,14 @@
     document.getElementById("f-date").value = todayISO();
     document.getElementById("r-date").value = todayISO();
     renderAll();
+
+    // Auto-connect if Firebase config was previously saved in browser
+    const savedFb = localStorage.getItem(STORAGE_KEY_FB_CONFIG);
+    if (savedFb) {
+      try {
+        connectFirestore(JSON.parse(savedFb));
+      } catch (_) {}
+    }
   </script>
 </body>
 </html>
